@@ -1,0 +1,85 @@
+{% extends 'base.html' %} 
+{% block content %}
+<div class="alert alert-info d-none" id="alertBox"></div>
+<div class="row">
+  <div class="col-md-6">
+    <form id="taskForm" class="card shadow p-3 mb-3">
+      <div class="mb-2">
+        <label class="form-label">New Task</label>
+        <input type="text" class="form-control" id="title" placeholder="e.g. Read a book" required>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Add Task</button>
+    </form>
+    <table class="table table-striped table-bordered shadow">
+      <thead>
+        <tr><th>Task</th><th style="width:160px">Actions</th></tr>
+      </thead>
+      <tbody id="taskBody">
+        {% for t in tasks %}
+        <tr data-id="{{ t.id }}">
+          <td>{{ t.title }}</td>
+          <td><button class="btn btn-sm btn-danger delBtn">Delete</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const bodyEl = document.getElementById('taskBody');
+const alertBox = document.getElementById('alertBox');
+
+function showAlert(msg, type='success') {
+  alertBox.textContent = msg;
+  alertBox.className = 'alert alert-' + type;
+  alertBox.classList.remove('d-none');
+  setTimeout(() => alertBox.classList.add('d-none'), 2000);
+}
+
+async function loadTasks() {
+  const res = await fetch('/api/tasks');
+  const data = await res.json();
+  bodyEl.innerHTML = data.map(t => `
+    <tr data-id="${t.id}">
+      <td>${t.title}</td>
+      <td><button class="btn btn-sm btn-danger delBtn">Delete</button></td>
+    </tr>
+  `).join('');
+}
+
+document.getElementById('taskForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const title = document.getElementById('title').value.trim();
+  if (!title) return;
+
+  const res = await fetch('/api/tasks', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title })
+  });
+
+  if (res.ok) {
+    showAlert('Task created');
+    document.getElementById('title').value = '';
+    loadTasks();
+  }
+});
+
+bodyEl.addEventListener('click', async (e) => {
+  if (e.target.classList.contains('delBtn')) {
+    const tr = e.target.closest('tr');
+    const id = tr.getAttribute('data-id');
+    const res = await fetch('/api/tasks/' + id, { method: 'DELETE' });
+    if (res.ok) {
+      showAlert('Task deleted', 'warning');
+      tr.remove();
+    }
+  }
+});
+
+loadTasks();
+</script>
+{% endblock %}
